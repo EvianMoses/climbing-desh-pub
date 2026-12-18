@@ -1,0 +1,232 @@
+rules_version = '2';
+
+// Security rules for the climbing training platform.
+//
+// Roles come from the email of the signed-in Google account:
+//   coach   = a document exists at coaches/{email}   (managers add and remove coaches, ADR-014)
+//   manager = a coach whose document has manager: true (set only in the Firebase console)
+//   trainee = a document exists at trainees/{email}  (added by a coach)
+//
+// The decisions behind these rules are in docs/DECISIONS.md: ADR-004 (feedback), ADR-006 (one open
+// workout), ADR-008 + ADR-016 (the performed-on date window), ADR-012 (email as id),
+// ADR-014 (coaches), ADR-015 (coach notes), ADR-017 (past workouts), ADR-018 (final feedback),
+// ADR-022 (every workout carries the coach who wrote it).
+// The limits repeat src/domain/types.ts: keep both in sync.
+// Tests: tests/rules/firestore.rules.test.ts (npm run test:rules).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email is string
+        && request.auth.token.email_verified == true;
+    }
+
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isCoach() {
+      return signedIn() && exists(/databases/$(database)/documents/coaches/$(myEmail()));
+    }
+
+    // Managers add and remove coaches. The flag is set only in the Firebase console.
+    function isManager() {
+      return isCoach()
+        && get(/databases/$(database)/documents/coaches/$(myEmail())).data.get('manager', false) == true;
+    }
+
+    function isSelf(email) {
+      return signedIn() && myEmail() == email;
+    }
+
+    function traineeDoc(email) {
+      return /databases/$(database)/documents/trainees/$(email);
+    }
+
+    function workoutDoc(email, workoutId) {
+      return /databases/$(database)/documents/trainees/$(email)/workouts/$(workoutId);
+    }
+
+    // ---------------------------------------------------------------- coaches
+    match /coaches/{email} {
+      allow get: if isSelf(email) || isCoach();
+      allow list: if isCoach();
+      // A manager adds a coach. The manager and protected flags cannot be granted from the app.
+      allow create: if isManager()
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['name', 'email', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.email == email
+        && request.resource.data.createdAt == request.time;
+      allow update: if isManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0;
+      // A manager removes a coach: never a protected one, and never themselves.
+      allow delete: if isManager()
+        && resource.data.get('protected', false) != true
+        && !isSelf(email);
+    }
+
+    // -------------------------------------------------------------- templates
+    match /templates/{templateId} {
+      allow read, write: if isCoach();
+    }
+
+    // ------------------------------------------------------------ coach notes
+    // Private notes about trainees. Deliberately outside trainees/{email}, so that no rule that
+    // lets trainees read their own data can ever reach them.
+    match /coachNotes/{noteId} {
+      allow read: if isCoach();
+      allow create: if isCoach()
+        && validNote(request.resource.data)
+        && request.resource.data.authorEmail == myEmail()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      // Only the author edits a note; any coach may delete one.
+      allow update: if isCoach()
+        && resource.data.authorEmail == myEmail()
+        && validNote(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isCoach();
+
+      function validNote(n) {
+        return n.keys().hasOnly(['traineeEmail', 'text', 'authorEmail', 'authorName', 'createdAt', 'updatedAt'])
+          && n.traineeEmail is string
+          && n.text is string && n.text.size() > 0 && n.text.size() <= 2000
+          && n.authorName is string;
+      }
+    }
+
+    // --------------------------------------------------------------- trainees
+    match /trainees/{email} {
+      allow read: if isCoach() || isSelf(email);
+      allow create, update: if isCoach();
+      // Only a trainee with no history can be deleted (to fix a mistyped email). Others are archived.
+      allow delete: if isCoach()
+        && resource.data.lastPerformedOn == null
+        && resource.data.openWorkoutId == null;
+      // A trainee changes their own document only as the second half of confirming their open workout.
+      allow update: if isSelf(email) && traineeClosesOpenWorkout(email);
+
+      function traineeClosesOpenWorkout(email) {
+        let before = resource.data;
+        let after = request.resource.data;
+        return before.openWorkoutId is string
+          && after.diff(before).affectedKeys().hasOnly(['openWorkoutId', 'lastPerformedOn'])
+          && after.openWorkoutId == null
+          && getAfter(workoutDoc(email, before.openWorkoutId)).data.status == 'done'
+          && after.lastPerformedOn == getAfter(workoutDoc(email, before.openWorkoutId)).data.performedOn;
+      }
+
+      // ------------------------------------------------------------- workouts
+      match /workouts/{workoutId} {
+        allow read: if isCoach() || isSelf(email);
+        allow create: if isCoach()
+          && (coachPlansWorkout(email, workoutId) || coachEntersPastWorkout(email));
+        // A coach edits only the text of an open workout: the feedback and the author stay as they were.
+        allow update: if isCoach()
+          && resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'updatedAt'])
+          && validText(request.resource.data.text)
+          && request.resource.data.updatedAt == request.time;
+        // Only an open workout can be deleted, with the trainee's document in the same batch. A coach
+        // whose screen is behind must not erase a workout the trainee has confirmed meanwhile.
+        allow delete: if isCoach()
+          && resource.data.status == 'open'
+          && getAfter(traineeDoc(email)).data.openWorkoutId != workoutId;
+        // The trainee confirms their open workout, once, and updates their own document in the
+        // same batch. After that the workout is done and the trainee can no longer change it.
+        allow update: if isSelf(email) && traineeConfirms(email, workoutId);
+
+        // A planned workout: open, and recorded as the trainee's open workout in the same batch.
+        function coachPlansWorkout(email, workoutId) {
+          let w = request.resource.data;
+          return w.keys().hasOnly(['kind', 'text', 'status', 'templateId', 'authorUid', 'authorName', 'writtenOn', 'createdAt', 'updatedAt'])
+            && w.kind == 'planned'
+            && w.status == 'open'
+            && validNewWorkout(w)
+            && get(traineeDoc(email)).data.openWorkoutId == null
+            && getAfter(traineeDoc(email)).data.openWorkoutId == workoutId;
+        }
+
+        // A workout the trainee already did, entered afterwards by a coach: done, no feedback.
+        // The trainee's lastPerformedOn must not end up earlier than it.
+        function coachEntersPastWorkout(email) {
+          let w = request.resource.data;
+          let traineeAfter = getAfter(traineeDoc(email)).data;
+          return w.keys().hasOnly(['kind', 'text', 'status', 'templateId', 'authorUid', 'authorName', 'writtenOn', 'performedOn', 'createdAt', 'updatedAt'])
+            && w.kind == 'past'
+            && w.status == 'done'
+            && validNewWorkout(w)
+            && w.performedOn is timestamp
+            && w.performedOn <= request.time
+            && traineeAfter.lastPerformedOn is timestamp
+            && traineeAfter.lastPerformedOn >= w.performedOn;
+        }
+
+        function validText(text) {
+          return text is string && text.size() > 0 && text.size() <= 5000;
+        }
+
+        function validNewWorkout(w) {
+          return validText(w.text)
+            && w.authorUid == request.auth.uid
+            && w.authorName is string && w.authorName.size() > 0 && w.authorName.size() <= 80
+            && (!('templateId' in w) || w.templateId is string)
+            // writtenOn is the start of the Israel day it was written. It may reach the server days
+            // later, when the coach's phone has reception again; older than that is a mistake.
+            && w.writtenOn is timestamp
+            && w.writtenOn <= request.time
+            && w.writtenOn > request.time - duration.value(8, 'd')
+            && w.createdAt == request.time
+            && w.updatedAt == request.time;
+        }
+
+        function traineeConfirms(email, workoutId) {
+          let trainee = get(traineeDoc(email)).data;
+          let traineeAfter = getAfter(traineeDoc(email)).data;
+          let before = resource.data;
+          let after = request.resource.data;
+          return trainee.active == true
+            && trainee.openWorkoutId == workoutId
+            && before.status == 'open'
+            && after.diff(before).affectedKeys().hasOnly(['status', 'performedOn', 'feedback'])
+            && after.status == 'done'
+            && validFeedback(after.feedback)
+            && after.performedOn is timestamp
+            && after.performedOn <= request.time
+            && after.performedOn >= before.writtenOn
+            && notBeforeLastWorkout(after.performedOn, trainee)
+            && traineeAfter.openWorkoutId == null
+            && traineeAfter.lastPerformedOn == after.performedOn;
+        }
+
+        function validFeedback(f) {
+          return f is map
+            && f.keys().hasAll(['percent', 'difficulty', 'confirmedAt'])
+            && f.keys().hasOnly(['percent', 'difficulty', 'note', 'confirmedAt'])
+            && f.percent in [25, 50, 75, 100]
+            && f.difficulty is int && f.difficulty >= 1 && f.difficulty <= 5
+            && (!('note' in f) || (f.note is string && f.note.size() <= 200))
+            && f.confirmedAt == request.time;
+        }
+
+        // ADR-008: not before the latest performed workout, or before joining if there is none.
+        function notBeforeLastWorkout(performedOn, trainee) {
+          return (trainee.lastPerformedOn == null && performedOn >= trainee.joinedOn)
+            || (trainee.lastPerformedOn != null && performedOn >= trainee.lastPerformedOn);
+        }
+      }
+    }
+
+    // Reading workouts across all trainees (the statistics page): coach only.
+    match /{path=**}/workouts/{workoutId} {
+      allow read: if isCoach();
+    }
+  }
+}

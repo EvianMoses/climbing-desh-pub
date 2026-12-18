@@ -1,0 +1,1335 @@
+/* The glass design (ADR-020). Plain CSS: every color is a variable, set once per theme. */
+
+:root {
+  /* Taken from the light picture: peach sky, terracotta rock, the climbers' dark plum. */
+  --picture: url('./assets/wall-light.webp');
+  --picture-wide: url('./assets/wall-light-wide.webp');
+  --wall: #f3d3bf;
+  --haze: rgb(255 240 226 / 24%);
+  --ink: #2b1219;
+  --muted: #5c3836;
+  --line: rgb(84 34 26 / 18%);
+  --rope: rgb(84 34 26 / 30%);
+  --accent: #a23f16;
+  --on-accent: #fff;
+  --data: #a23f16; /* chart marks */
+  --warn: #ad0f2c;
+  --on-warn: #fff;
+  --glass: rgb(255 247 239 / 62%);
+  --glass-clear: rgb(255 249 243 / 80%);
+  --glass-solid: #fdf2e8;
+  --bar: rgb(255 244 233 / 94%);
+  --field: rgb(255 255 255 / 58%);
+  --rim: rgb(255 255 255 / 80%);
+  --shadow: rgb(110 48 28 / 18%);
+  --glow: rgb(226 112 40 / 55%);
+  --scrim: rgb(60 24 20 / 38%);
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  /* Taken from the dark picture: night blue, with the light behind the hills as the accent. */
+  --picture: url('./assets/wall-dark.webp');
+  --picture-wide: url('./assets/wall-dark-wide.webp');
+  --wall: #0f1f40;
+  --haze: rgb(6 14 34 / 34%);
+  --ink: #f1f7fc;
+  --muted: #bfd2e4;
+  --line: rgb(190 222 245 / 20%);
+  --rope: rgb(190 222 245 / 34%);
+  --accent: #86d3ee;
+  --on-accent: #06182c;
+  --data: #3aa9d8; /* chart marks: deeper than the accent, so they keep their color on navy */
+  --warn: #ffb3a6;
+  --on-warn: #3a0b06;
+  --glass: rgb(12 27 58 / 62%);
+  --glass-clear: rgb(20 41 79 / 80%);
+  --glass-solid: #16294f;
+  --bar: rgb(8 20 46 / 92%);
+  --field: rgb(190 222 245 / 11%);
+  --rim: rgb(170 215 245 / 26%);
+  --shadow: rgb(2 8 24 / 36%);
+  --glow: rgb(134 211 238 / 60%);
+  --scrim: rgb(3 8 22 / 60%);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-anchor: none; /* TraineePage keeps the place itself when older workouts load */
+}
+
+body {
+  margin: 0;
+  background: var(--wall);
+  color: var(--ink);
+  font-family: 'Rubik Variable', system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+#root {
+  overflow-x: clip; /* timeline cards come in from outside the screen */
+}
+
+h1,
+h2,
+p,
+ul,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+label.option {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- surfaces */
+
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  height: 100lvh; /* does not jump when a phone hides its address bar */
+  background: linear-gradient(var(--haze), var(--haze)), var(--picture) 50% 62% / cover no-repeat;
+  pointer-events: none;
+}
+
+/* Lying screens, like a computer's, get a wide version of the picture with both climbers beside the
+   page, instead of a narrow strip of the tall one. */
+@media (min-aspect-ratio: 1/1) {
+  .wall {
+    background-image: linear-gradient(var(--haze), var(--haze)), var(--picture-wide);
+    background-position: left center;
+  }
+}
+
+.glass {
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: 28px;
+  box-shadow:
+    inset 0 1px 0 var(--rim),
+    0 10px 30px var(--shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+
+.glass.clear {
+  background: var(--glass-clear);
+}
+
+/* Someone who asked their phone for less transparency gets solid surfaces. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .glass,
+  .glass.clear {
+    background: var(--glass-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ------------------------------------------------------------------ layout */
+
+.page {
+  max-width: 560px;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: calc(12px + env(safe-area-inset-top)) 12px calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.page.center {
+  justify-content: center;
+}
+
+/* The bar at the top is attached to the edge of the screen and less see-through than the rest, so
+   it reads as the page's heading and not as one more panel. */
+.page:has(> .topbar) {
+  padding-top: 0;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -12px 4px;
+  padding: calc(8px + env(safe-area-inset-top)) 10px 8px;
+  min-height: calc(64px + env(safe-area-inset-top));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 0 0 26px 26px;
+  border-bottom: 3px solid var(--accent);
+  background: var(--bar);
+  box-shadow: 0 8px 24px var(--shadow);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+}
+
+.topbar .button {
+  flex: none;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.title h1 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.title .muted {
+  font-size: 12px;
+}
+
+.card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.card h2,
+.sheet h2 {
+  font-size: 26px;
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.error {
+  color: var(--warn);
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------- controls */
+
+.button {
+  min-height: 54px;
+  padding: 0 20px;
+  border: 2px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.button.small {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: 15px;
+}
+
+.button.quiet {
+  background: var(--field);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
+/* An action in the bar: plainly a button, quieter than the page's main one. */
+.button.outline {
+  background: var(--field);
+  color: var(--accent);
+}
+
+.button.with-icon {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.button .count {
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--on-accent);
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 22px;
+  text-align: center;
+}
+
+.button.danger {
+  border-color: var(--warn);
+  background: var(--warn);
+  color: var(--on-warn);
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.icon-button,
+.text-button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+}
+
+.icon-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.text-button {
+  padding: 0 8px;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.option[aria-pressed='true'],
+.option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.option:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.option input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field > label {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.field textarea,
+.field input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 2px solid var(--line);
+  border-radius: 18px;
+  background: var(--field);
+  font-size: 16px; /* smaller text makes iPhones zoom in */
+  resize: none;
+}
+
+.field input {
+  min-height: 52px;
+}
+
+/* ---------------------------------------------------------------- timeline */
+
+/* Three columns, right to left: the day, the rope with its nodes, the card. */
+.timeline {
+  --day: 48px;
+  --node: 46px;
+  --gap: 8px;
+  position: relative;
+}
+
+.timeline ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.older {
+  display: block;
+  margin: 0 auto 14px;
+}
+
+.rope {
+  position: absolute;
+  inset-block: 23px -26px; /* from the first node down to the edge of the next workout's card */
+  inset-inline-start: calc(var(--day) + var(--gap) + var(--node) / 2 - 2px);
+  width: 4px;
+  border-radius: 4px;
+  background: var(--rope);
+}
+
+.older ~ .rope {
+  top: 0;
+}
+
+.rope-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: top;
+}
+
+.rope-bead {
+  display: none;
+  position: absolute;
+  top: -8px;
+  inset-inline-start: -6px;
+  width: 16px;
+  height: 16px;
+  border: 3px solid var(--glass-solid);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 6px var(--glow);
+}
+
+.timeline[data-moving] .rope-bead {
+  display: block;
+}
+
+.event {
+  display: grid;
+  grid-template-columns: var(--day) var(--node) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+
+.event-day {
+  padding-top: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.event-day strong {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.event-node {
+  position: relative; /* over the rope */
+  width: var(--node);
+  height: var(--node);
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  transition:
+    transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1),
+    box-shadow 0.35s;
+}
+
+.event[data-current] .event-node {
+  transform: scale(1.14);
+  box-shadow: 0 0 22px var(--glow);
+}
+
+.event-card {
+  min-width: 0;
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  border: 1px solid var(--rim);
+  border-radius: 20px;
+  border-start-start-radius: 6px; /* points at the rope */
+  background: var(--glass-clear); /* no blur here: many cards move at once */
+  box-shadow: 0 6px 18px var(--shadow);
+  line-height: 1.4;
+  transform-origin: right center;
+}
+
+.event-head {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 8px;
+}
+
+.workout-text {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-weight: 450;
+}
+
+.workout-text.short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.event-card .text-button {
+  padding: 0;
+  font-weight: 600;
+}
+
+.note {
+  overflow-wrap: anywhere;
+}
+
+.event-card .note {
+  align-self: stretch;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+/* Appears only when sending takes a while, so it does not flash on every save. */
+.unsent {
+  animation: appear 0.3s 1.5s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.ring {
+  position: relative;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--glass-solid);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ring svg {
+  position: absolute;
+  inset: 0;
+}
+
+.ring circle {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 5;
+}
+
+.ring .value {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+
+/* Rings below the bead wait for it in a quieter color. */
+.timeline[data-moving] .ring .value {
+  stroke: var(--muted);
+  transition: stroke 0.3s;
+}
+
+.timeline[data-moving] .event[data-reached] .ring .value {
+  stroke: var(--accent);
+}
+
+/* A workout without feedback. */
+.dot {
+  width: 20px;
+  height: 20px;
+  border: 4px solid var(--accent);
+  border-radius: 50%;
+  background: var(--glass-solid);
+}
+
+/* The rope ends at the next workout's card. */
+.next {
+  position: relative;
+  scroll-margin: 84px 0 16px;
+}
+
+.next.roped {
+  margin-top: 14px;
+}
+
+.next.roped .card {
+  padding-top: 28px;
+}
+
+.next.roped::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: -12px;
+  inset-inline-start: 67px; /* under the rope: 48 + 8 + 23 - half its own width */
+  width: 24px;
+  height: 24px;
+  border: 5px solid var(--glass-solid);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 18px var(--glow);
+}
+
+.lines {
+  list-style: none;
+  font-size: 17px;
+  line-height: 1.4;
+}
+
+.lines li {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ sheets */
+
+.sheet {
+  width: calc(100% - 20px);
+  max-width: 540px;
+  max-height: calc(100dvh - 20px);
+  margin: auto auto calc(10px + env(safe-area-inset-bottom));
+  padding: 12px 18px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 32px;
+  color: var(--ink);
+}
+
+.sheet::backdrop {
+  background: var(--scrim);
+}
+
+/* The side menu. It comes from the right, where its button is. */
+.drawer {
+  width: min(320px, 84vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0 0 0 auto;
+  padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 28px 0 0 28px;
+  background: var(--glass-solid);
+  color: var(--ink);
+  box-shadow: 0 0 40px var(--shadow);
+  animation: slide-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.drawer::backdrop {
+  background: var(--scrim);
+  animation: appear 0.28s;
+}
+
+.drawer.closing {
+  animation: slide-out 0.24s cubic-bezier(0.4, 0, 0.8, 0.4) both;
+}
+
+.drawer.closing::backdrop {
+  animation: vanish 0.24s both;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes vanish {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer,
+  .drawer::backdrop {
+    animation-name: appear;
+  }
+
+  .drawer.closing,
+  .drawer.closing::backdrop {
+    animation-name: vanish;
+  }
+}
+
+.drawer-content {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.drawer-head strong {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.drawer .themes .option {
+  min-height: 46px;
+  font-size: 14px;
+}
+
+.drawer-end {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.menu-row {
+  width: 100%;
+  min-height: 52px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 500;
+  text-align: start;
+}
+
+.menu-row svg {
+  color: var(--accent);
+}
+
+.menu-row:active {
+  background: var(--field);
+}
+
+@media (hover: hover) {
+  .menu-row:hover {
+    background: var(--field);
+  }
+}
+
+.sheet-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.sheet-actions .button:first-child {
+  flex: 1;
+}
+
+.percents {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.percents .option {
+  min-height: 84px;
+  font-size: 28px;
+}
+
+.levels {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.levels .option {
+  min-height: 60px;
+  padding: 0;
+  font-size: 24px;
+}
+
+.level-ends {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+}
+
+.days {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.days .option {
+  justify-content: flex-start;
+}
+
+.summary {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.themes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.themes legend {
+  padding: 0 0 8px;
+  font-weight: 600;
+}
+
+.themes .option {
+  padding: 0 6px;
+  font-size: 16px;
+}
+
+.demo-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sheet h2:focus {
+  outline: none; /* focused only so screen readers announce the new step */
+}
+
+.ring-text {
+  position: relative;
+}
+
+.loading {
+  text-align: center;
+}
+
+/* ------------------------------------------------------- the coaches' side */
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.row.spread {
+  justify-content: space-between;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.name {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.center-text {
+  text-align: center;
+}
+
+.one-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A Gmail address: written left to right, standing on the right like the rest. */
+.address {
+  text-align: right;
+}
+
+.page.tabbed {
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+}
+
+.tabs {
+  position: fixed;
+  z-index: 3;
+  inset-inline: 12px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  max-width: 536px;
+  margin: 0 auto;
+  padding: 4px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  border-radius: 999px;
+}
+
+.tabs button {
+  min-height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.2;
+  font-weight: 500;
+}
+
+.tabs button[aria-current] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+/* On a computer the tabs stand at the side. */
+@media (min-width: 900px) {
+  .tabs {
+    inset: 12px calc(50% - 400px) auto auto;
+    width: 104px;
+    margin: 0;
+    grid-auto-flow: row;
+    grid-auto-rows: 72px;
+    border-radius: 32px;
+  }
+
+  .tabs button {
+    border-radius: 28px;
+  }
+
+  .page.tabbed {
+    padding-bottom: 16px;
+  }
+}
+
+.search {
+  width: 100%;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  background: var(--glass-clear);
+  font-size: 16px;
+}
+
+.search::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.panel {
+  padding: 2px 16px;
+  display: flex;
+  flex-direction: column;
+}
+
+.panel h2 {
+  padding: 12px 0 10px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 18px;
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+.panel > .button {
+  margin: 6px 0 14px;
+}
+
+.list-row {
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  text-align: start;
+  line-height: 1.35;
+}
+
+.panel > .list-row:first-child {
+  border-top: 0;
+}
+
+.list-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.list-main .muted {
+  font-weight: 400;
+}
+
+.list-main > strong {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.list-row .error {
+  font-size: 15px;
+}
+
+.empty {
+  padding: 14px 0;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field .writing {
+  field-sizing: content; /* grows with the text, where the phone supports it */
+  min-height: 170px;
+  line-height: 1.6;
+}
+
+.ask {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--field);
+}
+
+.coach-note,
+.left-draft {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.left-draft {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.coach-note .text-button {
+  padding: 0;
+  text-align: start;
+}
+
+.field input:disabled {
+  opacity: 0.7;
+}
+
+/* Saves the server refused. */
+.reports {
+  position: fixed;
+  z-index: 4;
+  inset-inline: 12px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  max-width: 536px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.report {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 2px solid var(--warn);
+  border-radius: 22px;
+  background: var(--glass-solid);
+  box-shadow: 0 10px 30px var(--shadow);
+}
+
+/* -------------------------------------------------------------- statistics */
+
+.stats h2 {
+  font-size: 20px;
+}
+
+.figure {
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 600;
+}
+
+.chart {
+  display: block;
+  width: 100%;
+  direction: ltr; /* time runs left to right; the Hebrew labels are not affected */
+  touch-action: pan-y;
+}
+
+.chart text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .grid-line {
+  stroke: var(--line);
+}
+
+.chart .crosshair {
+  stroke: var(--muted);
+}
+
+.chart .mark {
+  fill: var(--data);
+}
+
+.chart .faded {
+  opacity: 0.45;
+}
+
+.chart .mark-line {
+  fill: none;
+  stroke: var(--data);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chart .mark-dot {
+  fill: var(--data);
+  stroke: var(--glass-solid);
+  stroke-width: 2;
+}
+
+.chart .hit {
+  fill: transparent;
+}
+
+.bars {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bars li {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) 32px;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bars strong {
+  font-weight: 600;
+}
+
+.bar-room {
+  border-inline-start: 1px solid var(--rope);
+}
+
+.bar {
+  display: block;
+  height: 18px;
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px;
+  background: var(--data);
+}
+
+.card table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.card th,
+.card td {
+  padding: 4px 2px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-weight: 450;
+}
+
+.card thead th {
+  border-top: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.2;
+  vertical-align: bottom;
+}
+
+.card th:first-child {
+  text-align: start;
+}
+
+.stats table {
+  table-layout: fixed;
+}
+
+.stats th:first-child {
+  width: 24%;
+}
+
+.card tbody th {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+.card td.error {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.card th button {
+  min-height: 44px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: inherit;
+}
+
+.card th[aria-sort] button {
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+details > summary {
+  min-height: 28px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+details.card {
+  display: block;
+}
+
+details table {
+  margin-top: 10px;
+}
+
+/* The coaches' notes, above the box where a workout is written. */
+.notes-first {
+  width: 100%;
+  padding: 12px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  background: var(--field);
+  text-align: start;
+  line-height: 1.4;
+}
+
+.notes-first svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.notes-first > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.notes-first strong {
+  display: block;
+  font-weight: 600;
+}
+
+.notes-first .latest {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: 15px;
+}
+
+.notes-first .open {
+  align-self: center;
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
