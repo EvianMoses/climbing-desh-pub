@@ -14,7 +14,8 @@ What each screen does. The codes are used in comments in the source.
 - **T1, my workouts.** One page, one scroll. Earlier workouts hang on a rope, each with its date, a
   ring showing how much of it was done, and a card. The rope ends at the next workout, which is where
   the page opens. Scrolling slides a bead along the rope, cards glide in and rings fill. People who
-  asked their phone for less motion get the same page, still.
+  asked their phone for less motion get the same page, still. A coach who is also a trainee switches
+  here, and back, from the menu.
 - **T2, confirming a workout.** Three short steps: how much was done (25, 50, 75 or 100%), how hard it
   was (1 to 5) with an optional note, and on which day. The last tap is final. With no reception the
   confirmation is kept on the phone and sent later.

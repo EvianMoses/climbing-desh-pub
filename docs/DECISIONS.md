@@ -38,6 +38,8 @@ number. Some numbers are missing because those decisions concerned the project a
 - **ADR-026, what a full review changed.** Only an open workout can be deleted, so a screen that is
   behind cannot erase a confirmed one. A workout written with no reception is accepted for a week.
   Unsaved text and refused saves are always shown.
+- **ADR-027, a coach can also be a trainee,** because some of them train with each other. They open on
+  the coaches' side and switch to their own trainee page from the menu. The rules did not change.
 
 ## Interface
 

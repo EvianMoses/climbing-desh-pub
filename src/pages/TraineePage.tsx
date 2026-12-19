@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { TraineeRecord } from '../data/records.ts';
 import { israelDayKey } from '../domain/dates.ts';
 import { Header } from '../ui/Header.tsx';
+import { Icon } from '../ui/icons.tsx';
 import { Menu } from '../ui/Menu.tsx';
 import { Loading, Problem } from '../ui/Message.tsx';
 import { Timeline } from '../ui/Timeline.tsx';
@@ -16,8 +17,14 @@ function emptyMessage(trainee: TraineeRecord, hasHistory: boolean): string {
   return 'ברוכים הבאים! האימון הראשון שלך יופיע כאן כשיהיה מוכן.';
 }
 
+interface Props {
+  email: string;
+  /** For a coach who is also a trainee: back to the coaches' side (ADR-027). */
+  onCoach?: () => void;
+}
+
 /** The trainee's only page: everything they did, then the next workout (docs/SCREENS.md, T1). */
-export function TraineePage({ email }: { email: string }) {
+export function TraineePage({ email, onCoach }: Props) {
   const { trainee, open, timeline, ready, broken, next, showOlder } = useTraineeFile(email);
   const [confirming, setConfirming] = useState(false);
   const [outcome, setOutcome] = useState<'none' | 'sent' | 'failed'>('none');
@@ -27,8 +34,8 @@ export function TraineePage({ email }: { email: string }) {
       <Problem
         title="משהו השתבש"
         text="לא הצלחנו לטעון את האימונים."
-        action="טעינה מחדש"
-        onAction={() => location.reload()}
+        action={onCoach ? 'מעבר למצב מאמן' : 'טעינה מחדש'}
+        onAction={onCoach ?? (() => location.reload())}
       />
     );
   }
@@ -38,7 +45,19 @@ export function TraineePage({ email }: { email: string }) {
 
   return (
     <div className="page">
-      <Header start={<Menu name={trainee.name} />} title={`האימונים של ${trainee.name}`} />
+      <Header
+        start={
+          <Menu name={trainee.name}>
+            {onCoach && (
+              <button type="button" className="menu-row" onClick={onCoach}>
+                <Icon name="coaches" />
+                מעבר למצב מאמן
+              </button>
+            )}
+          </Menu>
+        }
+        title={`האימונים של ${trainee.name}`}
+      />
 
       {hasHistory && <Timeline timeline={timeline} today={israelDayKey(new Date())} onOlder={showOlder} />}
 

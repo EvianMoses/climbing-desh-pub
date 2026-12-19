@@ -6,12 +6,14 @@ import { useSession, type Session } from './session.ts';
 import { ErrorBoundary } from './ui/ErrorBoundary.tsx';
 import { ThemeContext } from './ui/Menu.tsx';
 import { Loading, Problem } from './ui/Message.tsx';
+import { useTraineeMode } from './ui/mode.ts';
 import { useTheme } from './ui/theme.ts';
 
 // Loaded only for coaches: trainees never download it.
 const CoachApp = lazy(() => import('./pages/coach/CoachApp.tsx'));
 
 function Screen({ session }: { session: Session }) {
+  const [asTrainee, setAsTrainee] = useTraineeMode();
   if (session.state === 'loading') return <Loading />;
   if (session.state === 'signed-out') return <SignIn />;
   if (session.state === 'failed') {
@@ -29,9 +31,10 @@ function Screen({ session }: { session: Session }) {
   if (role.kind === 'trainee') return <TraineePage email={role.trainee.email} />;
   if (role.kind === 'none') return <NotRegistered email={role.email} />;
 
+  if (asTrainee) return <TraineePage email={role.coach.email} onCoach={() => setAsTrainee(false)} />;
   return (
     <Suspense fallback={<Loading />}>
-      <CoachApp coach={role.coach} />
+      <CoachApp coach={role.coach} onTrainee={() => setAsTrainee(true)} />
     </Suspense>
   );
 }

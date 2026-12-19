@@ -18,6 +18,8 @@ export interface CoachData {
    * when there is reception. If the server refuses it, the coach is told wherever they are by then.
    */
   follow: (saving: Promise<unknown>, problem: string, where?: Route) => void;
+  /** Opens the coach's own trainee page. Null when they are not a trainee too (ADR-027). */
+  onTrainee: (() => void) | null;
 }
 
 export const CoachContext = createContext<CoachData | null>(null);

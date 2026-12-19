@@ -25,7 +25,7 @@ const TABS = [
 ] as const;
 
 /** Everything a coach sees (docs/SCREENS.md, C1–C9). */
-export default function CoachApp({ coach }: { coach: CoachRecord }) {
+export default function CoachApp({ coach, onTrainee }: { coach: CoachRecord; onTrainee: () => void }) {
   const route = useRoute();
   const [trainees, setTrainees] = useState<TraineeRecord[]>();
   const [templates, setTemplates] = useState<TemplateRecord[]>();
@@ -80,7 +80,14 @@ export default function CoachApp({ coach }: { coach: CoachRecord }) {
 
   return (
     <CoachContext
-      value={{ coach, author: { uid: auth.currentUser.uid, name: coach.name }, trainees, templates, follow }}
+      value={{
+        coach,
+        author: { uid: auth.currentUser.uid, name: coach.name },
+        trainees,
+        templates,
+        follow,
+        onTrainee: trainees.some((t) => t.email === coach.email) ? onTrainee : null,
+      }}
     >
       {route.page === 'trainees' && <TraineeList />}
       {route.page === 'trainee' && <CoachTrainee key={route.email} email={route.email} />}

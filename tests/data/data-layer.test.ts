@@ -177,6 +177,18 @@ describe('the workout cycle', () => {
     expect(workoutQueue(await listTrainees(coach)).map((t) => t.email)).toEqual([DANA]);
   });
 
+  it('a coach can also be a trainee, and confirms what another coach wrote (ADR-027)', async () => {
+    await addTrainee(as(MAYA), { name: 'יעל', email: YAEL });
+    const id = await planWorkout(as(MAYA), MAYA_AUTHOR, YAEL, { text: 'אימון ליעל' });
+    const yael = as(YAEL);
+    expect((await resolveRole(yael, YAEL)).kind).toBe('coach');
+    const trainee = (await getTrainee(yael, YAEL))!;
+    const open = (await getOpenWorkout(yael, trainee))!;
+    await confirmWorkout(yael, trainee, open, { percent: 100, difficulty: 3, note: '', performedDay: today });
+    expect((await getTimeline(as(MAYA), YAEL)).done[0]).toMatchObject({ id, status: 'done', authorName: 'מאיה' });
+    expect((await getTrainee(yael, YAEL))!.openWorkoutId).toBeNull();
+  });
+
   it('refuses a second open workout, and allows one after the first is deleted', async () => {
     const coach = as(MAYA);
     await addTrainee(coach, { name: 'דנה', email: DANA });

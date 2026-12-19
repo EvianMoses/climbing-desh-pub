@@ -84,7 +84,7 @@ Tests (stop `npm run emulators` before the second one, because both use port 808
 
 ```
 npm test                # 47 tests of the logic
-npm run test:emulator   # 65 tests: rules, data layer, nightly backup
+npm run test:emulator   # 66 tests: rules, data layer, nightly backup
 ```
 
 ## Deploying your own

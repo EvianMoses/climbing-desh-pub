@@ -10,6 +10,7 @@ import { clearIndexedDbPersistence, terminate, waitForPendingWrites } from 'fire
 import { rememberedRole, resolveRole, type Role } from './data/roles.ts';
 import { auth, db, usingEmulators } from './firebase.ts';
 import { clearDrafts } from './ui/drafts.ts';
+import { saveTraineeMode } from './ui/mode.ts';
 
 export type Session =
   | { state: 'loading' }
@@ -85,6 +86,7 @@ export async function leave(): Promise<boolean> {
   if (!sent) return false;
   leaving = true;
   clearDrafts();
+  saveTraineeMode(false);
   history.replaceState(null, '');
   await signOut(auth);
   await terminate(db);
