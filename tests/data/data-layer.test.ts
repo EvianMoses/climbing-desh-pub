@@ -156,9 +156,11 @@ describe('the workout cycle', () => {
     expect(israelDayKey(open!.writtenOn)).toBe(today);
 
     await confirmWorkout(trainee, role.trainee, open!, {
-      percent: 75,
+      lines: [
+        { done: true, note: ' קשה באצבעות ' },
+        { done: false, note: '' },
+      ],
       difficulty: 4,
-      note: ' קשה באצבעות ',
       performedDay: today,
     });
 
@@ -172,7 +174,7 @@ describe('the workout cycle', () => {
       id: workoutId,
       kind: 'planned',
       status: 'done',
-      feedback: { percent: 75, difficulty: 4, note: 'קשה באצבעות' },
+      feedback: { percent: 50, difficulty: 4, lines: [{ done: true, note: 'קשה באצבעות' }, { done: false }] },
     });
     expect(workoutQueue(await listTrainees(coach)).map((t) => t.email)).toEqual([DANA]);
   });
@@ -184,7 +186,7 @@ describe('the workout cycle', () => {
     expect((await resolveRole(yael, YAEL)).kind).toBe('coach');
     const trainee = (await getTrainee(yael, YAEL))!;
     const open = (await getOpenWorkout(yael, trainee))!;
-    await confirmWorkout(yael, trainee, open, { percent: 100, difficulty: 3, note: '', performedDay: today });
+    await confirmWorkout(yael, trainee, open, { lines: [{ done: true, note: '' }], difficulty: 3, performedDay: today });
     expect((await getTimeline(as(MAYA), YAEL)).done[0]).toMatchObject({ id, status: 'done', authorName: 'מאיה' });
     expect((await getTrainee(yael, YAEL))!.openWorkoutId).toBeNull();
   });
@@ -210,16 +212,15 @@ describe('the workout cycle', () => {
 
     const attempt = () =>
       confirmWorkout(db, trainee, open, {
-        percent: 60,
+        lines: [], // the workout has one line
         difficulty: 3,
-        note: '',
         performedDay: addDays(today, -1), // before the workout was written
       });
     expect(attempt).toThrow(DataError);
     try {
       attempt();
     } catch (e) {
-      expect((e as DataError).fields).toEqual(['percent', 'performedDay']);
+      expect((e as DataError).fields).toEqual(['lines', 'performedDay']);
     }
   });
 

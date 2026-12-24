@@ -6,7 +6,7 @@ import type { DocumentSnapshot, Timestamp } from 'firebase/firestore';
 import type {
   Coach,
   CoachNote,
-  Percent,
+  LineFeedback,
   Template,
   Trainee,
   Workout,
@@ -65,8 +65,11 @@ export function traineeFrom(snapshot: DocumentSnapshot): TraineeRecord {
 }
 
 export interface FeedbackRecord {
-  percent: Percent;
+  percent: number;
   difficulty: number;
+  /** For each line of the workout (ADR-028); null on workouts confirmed before it. */
+  lines: LineFeedback[] | null;
+  /** Only on workouts confirmed before ADR-028. */
   note?: string;
   confirmedAt: Date | null;
 }
@@ -107,6 +110,7 @@ export function workoutFrom(snapshot: DocumentSnapshot): WorkoutRecord {
       ? {
           percent: d.feedback.percent,
           difficulty: d.feedback.difficulty,
+          lines: d.feedback.lines ?? null,
           ...(d.feedback.note === undefined ? {} : { note: d.feedback.note }),
           confirmedAt: toDate(d.feedback.confirmedAt),
         }

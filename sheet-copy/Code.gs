@@ -89,6 +89,7 @@ function value(field) {
     return Object.keys(inner).reduce((all, key) => Object.assign(all, { [key]: value(inner[key]) }), {});
   }
   if ('nullValue' in field) return null;
+  if ('arrayValue' in field) return (field.arrayValue.values || []).map(value);
   return Object.values(field)[0]; // strings, booleans and other numbers are as they are
 }
 
@@ -114,19 +115,24 @@ function tabsFrom(data) {
       name: 'אימונים',
       columns: [
         ['מתאמן', 110], ['מצב', 70], ['תאריך ביצוע', 100, DAY], ['אחוז ביצוע', 80], ['קושי', 60],
-        ['הערת המתאמן', 220], ['האימון', 380], ['מאת', 90], ['נכתב ביום', 100, DAY], ['הפידבק נשלח', 130, MOMENT],
+        ['הערות המתאמן', 260], ['האימון', 380], ['מאת', 90], ['נכתב ביום', 100, DAY], ['הפידבק נשלח', 130, MOMENT],
         ['סוג', 130], ['תבנית', 120], ['מייל המתאמן', 200], ['מזהה אימון', 180], ['מזהה מאמן', 180], ['מזהה תבנית', 180],
-        ['נוצר', 130, MOMENT], ['עודכן', 130, MOMENT],
+        ['נוצר', 130, MOMENT], ['עודכן', 130, MOMENT], ['לא בוצע', 220],
       ],
       rows: data.workouts
         .sort((a, b) => nameOf(a).localeCompare(nameOf(b), 'he') || time(b.performedOn) - time(a.performedOn) || 0)
         .map((w) => {
           const feedback = w.feedback || {};
+          // Since ADR-028, a check and a note for each line of the text, in order.
+          const parts = String(w.text || '').split('\n').map((line) => line.trim()).filter((line) => line !== '');
+          const lines = feedback.lines || [];
+          const notes = lines.map((line, i) => (line.note ? `${parts[i]}: ${line.note}` : '')).filter(Boolean).join('\n');
+          const skipped = lines.map((line, i) => (line.done ? '' : parts[i])).filter(Boolean).join('\n');
           return [
             nameOf(w), w.status === 'open' ? 'פתוח' : 'בוצע', w.performedOn, feedback.percent, feedback.difficulty,
-            feedback.note, w.text, w.authorName, w.writtenOn, feedback.confirmedAt,
+            feedback.note || notes, w.text, w.authorName, w.writtenOn, feedback.confirmedAt,
             w.kind === 'past' ? 'הוזן אחרי הביצוע' : 'נכתב מראש', templateNames[w.templateId], w.parentId, w.id, w.authorUid, w.templateId,
-            w.createdAt, w.updatedAt,
+            w.createdAt, w.updatedAt, skipped,
           ];
         }),
     },

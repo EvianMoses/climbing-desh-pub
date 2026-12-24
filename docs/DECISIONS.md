@@ -21,8 +21,11 @@ number. Some numbers are missing because those decisions concerned the project a
   compared in lower case.
 - **ADR-006, one open workout per trainee.** The trainee's document and the workout change together in
   one batch, and the rules check both sides of it.
-- **ADR-004, one feedback per workout:** percent, difficulty 1 to 5, and an optional note of up to 200
-  characters. Feedback per exercise was rejected, because people stop filling in long forms.
+- **ADR-028, feedback for each line,** replacing ADR-004 (one percent, a difficulty and one note for the
+  whole workout). After the first weeks, the coach asked to know what was done exercise by exercise.
+  Each line of the workout now gets a check and an optional note of up to 200 characters, then one
+  overall difficulty. The percent is worked out from the checks. Workouts confirmed before the change
+  keep their old shape, and the rules still accept it from a phone that has the previous version open.
 - **ADR-008 and ADR-016, which day a workout was done.** Not before the previous one, not before it was
   written, and not in the future. Days are counted in Israel time, on every device. The server checks
   this too.
@@ -48,6 +51,8 @@ number. Some numbers are missing because those decisions concerned the project a
   come from the background pictures. No component library to keep up to date.
 - **ADR-023, the timeline is our own code.** The library that was considered had not been updated
   since 2023. It moves only transforms and opacity, and respects "reduce motion".
+- **ADR-029, moving freely while writing in a row.** Back and next buttons go round everyone waiting
+  for a workout without saving, so the coach can skip whoever did not come that day.
 - **ADR-024, saving does not wait for the server.** The coach moves on at once. The text stays on the
   device as a draft until the server has it, and a refused save is reported wherever they are by then.
 

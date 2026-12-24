@@ -208,12 +208,27 @@ service cloud.firestore {
 
         function validFeedback(f) {
           return f is map
-            && f.keys().hasAll(['percent', 'difficulty', 'confirmedAt'])
+            && f.difficulty is int && f.difficulty >= 1 && f.difficulty <= 5
+            && f.confirmedAt == request.time
+            && (feedbackByLine(f) || feedbackBefore028(f));
+        }
+
+        // ADR-028: a check and an optional note for each line, and the percent worked out from them.
+        // Rules cannot look inside every item of a list, so the app checks each note's length; a
+        // trainee who gets around it can only spoil their own record.
+        function feedbackByLine(f) {
+          return f.keys().hasAll(['percent', 'difficulty', 'lines', 'confirmedAt'])
+            && f.keys().hasOnly(['percent', 'difficulty', 'lines', 'confirmedAt'])
+            && f.percent is int && f.percent >= 0 && f.percent <= 100
+            && f.lines is list && f.lines.size() >= 1 && f.lines.size() <= 200;
+        }
+
+        // The shape before ADR-028, for a phone that still has the previous version open.
+        function feedbackBefore028(f) {
+          return f.keys().hasAll(['percent', 'difficulty', 'confirmedAt'])
             && f.keys().hasOnly(['percent', 'difficulty', 'note', 'confirmedAt'])
             && f.percent in [25, 50, 75, 100]
-            && f.difficulty is int && f.difficulty >= 1 && f.difficulty <= 5
-            && (!('note' in f) || (f.note is string && f.note.size() <= 200))
-            && f.confirmedAt == request.time;
+            && (!('note' in f) || (f.note is string && f.note.size() <= 200));
         }
 
         // ADR-008: not before the latest performed workout, or before joining if there is none.

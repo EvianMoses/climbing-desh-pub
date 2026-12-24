@@ -125,13 +125,16 @@ function confirm(
   workoutId: string,
   performedOn: Timestamp,
   feedback: Record<string, unknown> = {},
-  extra: { workout?: object; trainee?: object } = {},
+  extra: { workout?: object; trainee?: object; before028?: boolean } = {},
 ) {
   const batch = writeBatch(db);
+  const shape = extra.before028
+    ? { percent: 75, difficulty: 3 }
+    : { percent: 50, difficulty: 3, lines: [{ done: true }, { done: false, note: 'קשה' }] };
   batch.update(doc(db, 'trainees', email, 'workouts', workoutId), {
     status: 'done',
     performedOn,
-    feedback: { percent: 75, difficulty: 3, confirmedAt: serverTimestamp(), ...feedback },
+    feedback: { ...shape, confirmedAt: serverTimestamp(), ...feedback },
     ...extra.workout,
   });
   batch.update(doc(db, 'trainees', email), {
@@ -231,8 +234,20 @@ describe('who can read what', () => {
 });
 
 describe('a trainee confirming the open workout', () => {
-  it('succeeds for today, with or without a note', async () => {
-    await assertSucceeds(confirm(as(ALICE), ALICE, 'w2', day(0), { note: 'היה מעולה' }));
+  it('succeeds for today, with a check and an optional note for each line (ADR-028)', async () => {
+    await assertSucceeds(confirm(as(ALICE), ALICE, 'w2', day(0)));
+  });
+
+  it('succeeds when nothing was done', async () => {
+    await assertSucceeds(confirm(as(ALICE), ALICE, 'w2', day(0), { percent: 0, lines: [{ done: false }] }));
+  });
+
+  it('still accepts the feedback from before ADR-028, with its rules', async () => {
+    const db = as(ALICE);
+    const old = { before028: true };
+    await assertFails(confirm(db, ALICE, 'w2', day(0), { percent: 60 }, old));
+    await assertFails(confirm(db, ALICE, 'w2', day(0), { note: 'א'.repeat(201) }, old));
+    await assertSucceeds(confirm(db, ALICE, 'w2', day(0), { note: 'א'.repeat(200) }, old));
   });
 
   it('succeeds on the day of the previous workout, when the workout was written that day', async () => {
@@ -257,15 +272,24 @@ describe('a trainee confirming the open workout', () => {
     await assertSucceeds(confirm(as(ERIN), ERIN, 'e1', day(-5)));
   });
 
-  it('fails on invalid percent, difficulty, note or extra fields', async () => {
+  it('fails on an invalid percent, difficulty or list of lines, or extra fields', async () => {
     const db = as(ALICE);
-    await assertFails(confirm(db, ALICE, 'w2', day(0), { percent: 60 }));
-    await assertFails(confirm(db, ALICE, 'w2', day(0), { difficulty: 0 }));
-    await assertFails(confirm(db, ALICE, 'w2', day(0), { difficulty: 6 }));
-    await assertFails(confirm(db, ALICE, 'w2', day(0), { difficulty: 2.5 }));
-    await assertFails(confirm(db, ALICE, 'w2', day(0), { note: 'א'.repeat(201) }));
-    await assertFails(confirm(db, ALICE, 'w2', day(0), { mood: 'great' }));
-    await assertSucceeds(confirm(db, ALICE, 'w2', day(0), { note: 'א'.repeat(200) }));
+    for (const bad of [
+      { percent: 101 },
+      { percent: -1 },
+      { percent: 50.5 },
+      { difficulty: 0 },
+      { difficulty: 6 },
+      { difficulty: 2.5 },
+      { lines: [] },
+      { lines: 'הכול' },
+      { lines: Array.from({ length: 201 }, () => ({ done: true })) },
+      { note: 'גם הערה כללית' }, // one note for the whole workout ended with ADR-028
+      { mood: 'great' },
+    ]) {
+      await assertFails(confirm(db, ALICE, 'w2', day(0), bad));
+    }
+    await assertSucceeds(confirm(db, ALICE, 'w2', day(0), { percent: 100, lines: [{ done: true, note: 'א'.repeat(200) }] }));
   });
 
   it('fails when confirmedAt is not the server time', async () => {

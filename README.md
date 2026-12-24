@@ -21,17 +21,17 @@ repository is a copy of its code without their details.
 </p>
 
 **Coaches** see who needs a new workout first, write one after another with "save and go to the next",
-start from templates or the previous workout, keep private notes about injuries and goals, and follow
+skip back and forth between them, start from templates or the previous workout, keep private notes about injuries and goals, and follow
 the group in a statistics page.
 
 <p>
   <img src="docs/screenshots/athlete-dark.jpg" alt="The trainee's page in the dark theme" width="32%" />
-  <img src="docs/screenshots/confirm.jpg" alt="Reporting how much of the workout was done" width="32%" />
+  <img src="docs/screenshots/confirm.jpg" alt="Checking each exercise and leaving a note on one" width="32%" />
   <img src="docs/screenshots/statistics-dark.jpg" alt="Workouts and completion per week" width="32%" />
 </p>
 
 **Trainees** have a single page: everything they did, hanging on a rope that leads down to the next
-workout. Reporting takes three short steps, with an optional note.
+workout. Reporting is one page: a check for each exercise, a note on any of them, and how hard it was.
 
 More pictures: [dark theme on a computer](docs/screenshots/computer-dark.jpg),
 [private notes](docs/screenshots/notes.jpg), [side menu](docs/screenshots/menu.jpg),
@@ -51,7 +51,7 @@ More pictures: [dark theme on a computer](docs/screenshots/computer-dark.jpg),
 
 - **The security rules do the server's work** ([firestore.rules](firestore.rules)). They check who
   wrote a workout, that a trainee has only one open at a time, which days can be reported, and that
-  feedback is final, using the state of two documents after the same batch. 45 tests cover them.
+  feedback is final, using the state of two documents after the same batch. 47 tests cover them.
 - **Private means private.** Coaches' notes live outside the trainees' data, so no rule about trainees
   can expose them by mistake.
 - **It works at the wall, with no reception.** A small service worker ([src/sw.js](src/sw.js)) opens
@@ -83,8 +83,8 @@ npm run dev           # then open http://localhost:5173 and pick a demo account
 Tests (stop `npm run emulators` before the second one, because both use port 8080):
 
 ```
-npm test                # 47 tests of the logic
-npm run test:emulator   # 66 tests: rules, data layer, nightly backup
+npm test                # 51 tests of the logic
+npm run test:emulator   # 68 tests: rules, data layer, nightly backup
 ```
 
 ## Deploying your own

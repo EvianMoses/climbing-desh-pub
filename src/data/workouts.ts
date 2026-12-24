@@ -25,7 +25,7 @@ import {
   startOfIsraelDay,
   type DayKey,
 } from '../domain/dates.ts';
-import { invalidFeedbackFields, toValidFeedback, type FeedbackDraft } from '../domain/feedback.ts';
+import { invalidFeedbackFields, toValidFeedback, workoutLines, type FeedbackDraft } from '../domain/feedback.ts';
 import { TRAINEES, WORKOUTS, WORKOUT_TEXT_MAX_LENGTH, type Author } from '../domain/types.ts';
 import { DataError } from './errors.ts';
 import { workoutFrom, type TraineeRecord, type WorkoutRecord } from './records.ts';
@@ -154,9 +154,10 @@ export function confirmWorkout(
     throw new DataError('not-open', `Workout ${workout.id} is not ${trainee.email}'s open workout`);
   }
   const range = allowedPerformedRange(trainee, workout, now);
-  const feedback = toValidFeedback(draft, range);
+  const parts = workoutLines(workout.text).length;
+  const feedback = toValidFeedback(draft, range, parts);
   if (!feedback) {
-    throw new DataError('invalid-input', 'Invalid feedback', invalidFeedbackFields(draft, range));
+    throw new DataError('invalid-input', 'Invalid feedback', invalidFeedbackFields(draft, range, parts));
   }
   const performedOn = dayStart(feedback.performedDay);
   const batch = writeBatch(db);
@@ -166,7 +167,7 @@ export function confirmWorkout(
     feedback: {
       percent: feedback.percent,
       difficulty: feedback.difficulty,
-      ...(feedback.note === undefined ? {} : { note: feedback.note }),
+      lines: feedback.lines,
       confirmedAt: serverTimestamp(),
     },
   });

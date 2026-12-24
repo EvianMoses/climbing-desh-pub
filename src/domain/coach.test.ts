@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nextInQueue, workoutQueue, type TraineeListItem } from './coach.ts';
+import { aroundInQueue, nextInQueue, workoutQueue, type TraineeListItem } from './coach.ts';
 
 const t = (
   email: string,
@@ -46,5 +46,17 @@ describe('nextInQueue', () => {
 
   it('returns null when nobody else is waiting', () => {
     expect(nextInQueue([t('a@x.com', 'אלון', '2026-12-10')], 'a@x.com')).toBeNull();
+  });
+});
+
+describe('aroundInQueue', () => {
+  it('gives the trainees on either side, going round at the ends (ADR-029)', () => {
+    expect(aroundInQueue(trainees, 'b@x.com')).toMatchObject({ before: { name: 'הדר' }, after: { name: 'גל' }, position: 1, count: 4 });
+    expect(aroundInQueue(trainees, 'e@x.com')).toMatchObject({ before: { name: 'אלון' }, after: { name: 'בר' }, position: 4 });
+  });
+
+  it('is null for a trainee who is not waiting, or when nobody else is', () => {
+    expect(aroundInQueue(trainees, 'd@x.com')).toBeNull();
+    expect(aroundInQueue([t('a@x.com', 'אלון', '2026-12-10')], 'a@x.com')).toBeNull();
   });
 });

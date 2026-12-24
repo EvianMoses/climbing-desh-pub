@@ -26,6 +26,21 @@ export function workoutQueue<T extends TraineeListItem>(trainees: T[]): T[] {
 }
 
 /**
+ * The trainees on either side of `currentEmail` in the queue, going round at the ends, for moving
+ * between them without saving (ADR-029). Null when nobody else is waiting.
+ */
+export function aroundInQueue<T extends TraineeListItem>(
+  trainees: T[],
+  currentEmail: string,
+): { before: T; after: T; position: number; count: number } | null {
+  const queue = workoutQueue(trainees);
+  const at = queue.findIndex((t) => t.email === currentEmail);
+  if (at === -1 || queue.length < 2) return null;
+  const n = queue.length;
+  return { before: queue[(at - 1 + n) % n], after: queue[(at + 1) % n], position: at + 1, count: n };
+}
+
+/**
  * The next trainee to write for after `currentEmail`: the one below them, then around from the
  * top, so a trainee the coach passed over does not come up again at once. Null when nobody else
  * is waiting.

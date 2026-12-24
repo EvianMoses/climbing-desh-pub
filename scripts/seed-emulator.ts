@@ -9,6 +9,7 @@ import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { Timestamp, doc, setDoc, type Firestore } from 'firebase/firestore';
 import { addDays, israelDayKey, startOfIsraelDay, type DayKey } from '../src/domain/dates.ts';
 import { workoutQueue } from '../src/domain/coach.ts';
+import { percentDone, workoutLines } from '../src/domain/feedback.ts';
 import { resolveRole } from '../src/data/roles.ts';
 import { listTrainees } from '../src/data/trainees.ts';
 import { getOpenWorkout, getTimeline, listPerformedSince } from '../src/data/workouts.ts';
@@ -41,7 +42,8 @@ const TEMPLATES = [
   { id: 'tpl-endurance', name: 'סיבולת', text: WORKOUT_TEXTS[3] },
 ];
 
-const NOTES = ['', '', 'היה מעולה', 'האצבעות כאבו בסוף', 'לא הספקתי את הסיבולת', 'משעמם קצת, אשמח לגיוון', 'הבולדר השלישי היה קשה מדי'];
+// Notes on single lines of a workout (ADR-028). Most lines have none.
+const NOTES = ['היה מעולה', 'האצבעות כאבו בסוף', 'לא הספקתי את כולם', 'משעמם קצת, אשמח לגיוון', 'קשה מדי בשבילי עדיין', 'הרגשתי חזק היום'];
 
 interface TraineePlan {
   email: string;
@@ -130,23 +132,27 @@ async function seed(db: Firestore): Promise<number> {
       for (let k = t.done.count - 1; k >= 0; k--) {
         const daysAgo = t.done.latest + k * every;
         const writtenDaysAgo = daysAgo + 1 + Math.floor(random() * 3);
-        const note = pick(NOTES);
         const template = random() < 0.5 ? pick(TEMPLATES) : null;
+        const text = template ? template.text : pick(WORKOUT_TEXTS);
+        const lines = workoutLines(text).map(() => {
+          const done = random() < 0.82;
+          return random() < 0.22 ? { done, note: pick(NOTES) } : { done };
+        });
         performedDaysAgo.push(daysAgo);
         workoutDocs.push({
           id: `w-${daysAgo}`,
           data: {
             kind: 'planned',
-            text: template ? template.text : pick(WORKOUT_TEXTS),
+            text,
             status: 'done',
             ...(template ? { templateId: template.id } : {}),
             ...author(),
             writtenOn: ts(dayStart(writtenDaysAgo)),
             performedOn: ts(dayStart(daysAgo)),
             feedback: {
-              percent: pick([50, 75, 75, 100, 100, 100] as const),
+              percent: percentDone(lines),
               difficulty: 2 + Math.floor(random() * 4),
-              ...(note ? { note } : {}),
+              lines,
               confirmedAt: at(daysAgo, 20),
             },
             createdAt: at(writtenDaysAgo, 18),

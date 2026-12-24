@@ -9,8 +9,6 @@ export const TEMPLATES = 'templates';
 export const COACH_NOTES = 'coachNotes';
 
 /** Limits. firestore.rules repeats them: keep both in sync. */
-export const PERCENT_OPTIONS = [25, 50, 75, 100] as const;
-export type Percent = (typeof PERCENT_OPTIONS)[number];
 export const DIFFICULTY_MIN = 1;
 export const DIFFICULTY_MAX = 5;
 export const NOTE_MAX_LENGTH = 200;
@@ -51,10 +49,20 @@ export interface Trainee {
 export type WorkoutKind = 'planned' | 'past';
 export type WorkoutStatus = 'open' | 'done';
 
-/** Set by the trainee when confirming a planned workout (ADR-004). Final once sent (ADR-018). */
+/** One line of the workout, as the trainee reported it (ADR-028). */
+export interface LineFeedback {
+  done: boolean;
+  note?: string;
+}
+
+/** Set by the trainee when confirming a planned workout. Final once sent (ADR-018). */
 export interface Feedback {
-  percent: Percent;
+  /** 0–100, worked out from `lines`. Before ADR-028 the trainee chose 25, 50, 75 or 100. */
+  percent: number;
   difficulty: number;
+  /** One entry for each line of the text that is not empty, in order (ADR-028). */
+  lines?: LineFeedback[];
+  /** One note for the whole workout: only on workouts confirmed before ADR-028. */
   note?: string;
   /** Server time of the confirmation. */
   confirmedAt: Timestamp;

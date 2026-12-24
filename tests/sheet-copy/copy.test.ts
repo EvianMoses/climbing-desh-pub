@@ -151,7 +151,11 @@ beforeEach(async () => {
     });
     await workout('trainees/dana@x.com/workouts/w2', { performedOn: day('2026-12-05'), kind: 'past' });
     await workout('trainees/dana@x.com/workouts/w3', { status: 'open', text: '3-4' });
-    await workout('trainees/avi@x.com/workouts/w4', { performedOn: day('2026-12-02') });
+    await workout('trainees/avi@x.com/workouts/w4', {
+      performedOn: day('2026-12-02'),
+      text: 'חימום\n\n4×4 בולדרים\nמתיחות',
+      feedback: { percent: 33, difficulty: 3, lines: [{ done: true }, { done: false, note: 'כאבו האצבעות' }, { done: false }], confirmedAt: at },
+    });
   });
 });
 
@@ -172,6 +176,10 @@ describe('the nightly copy to the sheet', () => {
     expect(w1.slice(3, 5)).toEqual([75, 4]);
     expect([w1[7], w1[10], w1[11], w1[12]]).toEqual(["'מאיה", "'נכתב מראש", "'כוח", "'dana@x.com"]);
     expect(script.rows('אימונים')[3][10]).toBe("'הוזן אחרי הביצוע");
+    // A note and a check for each line (ADR-028): the notes with their lines, and what was not done.
+    const w4 = script.rows('אימונים')[1];
+    expect([w4[3], w4[4], w4[5], w4[18]]).toEqual([33, 3, "'4×4 בולדרים: כאבו האצבעות", "'4×4 בולדרים\nמתיחות"]);
+    expect(script.rows('אימונים')[4][18]).toBe('');
     expect(script.rows('מתאמנים').slice(1).map((r) => r.slice(0, 3))).toEqual([
       ["'אבי", "'avi@x.com", ''],
       ["'דנה", "'dana@x.com", "'כן"],

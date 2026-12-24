@@ -16,8 +16,9 @@ What each screen does. The codes are used in comments in the source.
   the page opens. Scrolling slides a bead along the rope, cards glide in and rings fill. People who
   asked their phone for less motion get the same page, still. A coach who is also a trainee switches
   here, and back, from the menu.
-- **T2, confirming a workout.** Three short steps: how much was done (25, 50, 75 or 100%), how hard it
-  was (1 to 5) with an optional note, and on which day. The last tap is final. With no reception the
+- **T2, confirming a workout.** One page. Each line of the workout has a check for "done" and room for
+  a note, which is the feedback the coaches read. Nothing starts as checked. Then the overall
+  difficulty (1 to 5), the day, and a final confirmation that cannot be undone. With no reception the
   confirmation is kept on the phone and sent later.
 
 ## Coaches
@@ -25,8 +26,9 @@ What each screen does. The codes are used in comments in the source.
 - **C1, trainees.** Who needs a new workout comes first, with how the last one went. Then who has an
   open workout and for how long; ten days or more is marked in red.
 - **C2, a trainee.** The same timeline, then the open workout or the box for writing a new one.
-- **C3, writing a workout.** Free text, a line per exercise. The last feedback and the latest private
-  note stay in sight above the box. A template or the previous workout can be loaded and edited.
+- **C3, writing a workout.** Free text, a line per exercise. What was not done last time, the
+  trainee's notes and the latest private note stay in sight above the box. Back and next buttons move
+  between everyone waiting, without saving. A template or the previous workout can be loaded and edited.
   "Save and go to the next" moves straight on, because a coach writes 10 to 15 of these in a row.
 - **C4, adding or editing a trainee.** Name and Google address. Trainees with history are archived and
   never deleted.

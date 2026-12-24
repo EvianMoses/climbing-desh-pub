@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { CoachNoteRecord, TraineeRecord, WorkoutRecord } from '../../data/records.ts';
 import { editOpenWorkout, planWorkout } from '../../data/workouts.ts';
-import { nextInQueue, workoutQueue } from '../../domain/coach.ts';
+import { aroundInQueue, nextInQueue, workoutQueue } from '../../domain/coach.ts';
+import { workoutLines } from '../../domain/feedback.ts';
 import { db } from '../../firebase.ts';
 import { Icon } from '../../ui/icons.tsx';
 import { editDraft, readDraft, saveDraft } from '../../ui/drafts.ts';
@@ -10,11 +11,38 @@ import { useCoach } from './context.ts';
 import { NotesUnknown } from './NotesSheet.tsx';
 import { WorkoutText, type Draft } from './WorkoutText.tsx';
 
-/** One line on how the last workout went, to have in sight while writing. */
-function lastTime({ feedback }: WorkoutRecord): string {
-  if (!feedback) return 'האימון האחרון הוזן אחרי הביצוע, בלי פידבק.';
-  const note = feedback.note ? `, ״${feedback.note}״` : '';
-  return `פעם קודמת: ${feedback.percent}%, קושי ${feedback.difficulty} מתוך 5${note}`;
+/** How the last workout went, to have in sight while writing: what was not done, and every note. */
+function LastTime({ workout }: { workout: WorkoutRecord }) {
+  const { feedback } = workout;
+  if (!feedback) return <p className="muted note">האימון האחרון הוזן אחרי הביצוע, בלי פידבק.</p>;
+  if (!feedback.lines) {
+    const note = feedback.note ? `, ״${feedback.note}״` : '';
+    return <p className="muted note">{`פעם קודמת: ${feedback.percent}%, קושי ${feedback.difficulty} מתוך 5${note}`}</p>;
+  }
+  const parts = workoutLines(workout.text);
+  const lines = feedback.lines;
+  const done = lines.filter((line) => line.done).length;
+  const told = parts.flatMap((part, i) => (lines[i] && (!lines[i].done || lines[i].note) ? [{ part, ...lines[i] }] : []));
+  return (
+    <div className="last-time">
+      <p className="muted note">
+        פעם קודמת: בוצעו {done} מתוך {parts.length} חלקים, קושי {feedback.difficulty} מתוך 5
+      </p>
+      {told.length > 0 && (
+        <ul>
+          {told.map(({ part, done: did, note }, i) => (
+            <li key={i}>
+              <span className="muted">
+                {part}
+                {did ? ':' : ' (לא בוצע)'}
+              </span>
+              {note && ` ״${note}״`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 /** The coaches' latest note, where nobody can miss it before writing. Opens them all. */
@@ -60,6 +88,7 @@ export function NewWorkout({ trainee, last, notes, onNotes }: NewProps) {
     saveDraft(editDraft(email), '');
   }, []);
   const next = nextInQueue(trainees, email);
+  const around = aroundInQueue(trainees, email);
   const waiting = workoutQueue(trainees).filter((t) => t.email !== email).length;
 
   const change = (value: Draft) => {
@@ -79,9 +108,32 @@ export function NewWorkout({ trainee, last, notes, onNotes }: NewProps) {
   const empty = draft.text.trim() === '';
   return (
     <section className="card glass clear">
+      {around && (
+        <nav className="browse" aria-label="מעבר בין מי שמחכים לאימון">
+          <button
+            type="button"
+            className="button small quiet with-icon"
+            onClick={() => go({ page: 'trainee', email: around.before.email }, { replace: true })}
+          >
+            <Icon name="back" />
+            הקודם
+          </button>
+          <span className="muted">
+            {around.position} מתוך {around.count}
+          </span>
+          <button
+            type="button"
+            className="button small quiet with-icon"
+            onClick={() => go({ page: 'trainee', email: around.after.email }, { replace: true })}
+          >
+            הבא
+            <Icon name="onward" />
+          </button>
+        </nav>
+      )}
       <div>
         <h2>אימון חדש ל{trainee.name}</h2>
-        {last && <p className="muted note">{lastTime(last)}</p>}
+        {last && <LastTime workout={last} />}
       </div>
       <NotesFirst notes={notes} onOpen={onNotes} />
       <WorkoutText label="האימון" draft={draft} onChange={change} previous={last?.text} />
